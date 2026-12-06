@@ -1,0 +1,48 @@
+# Stack completo de Cronos: MySQL + API Spring Boot + frontend React (nginx).
+# Las credenciales se leen de .env (ver .env.example). Nunca se versionan.
+name: cronos
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:-cronos}
+      MYSQL_USER: ${DB_USER:?Define DB_USER en .env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD en .env}
+      TZ: ${TZ:-America/Mexico_City}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  backend:
+    build: ./backend
+    image: cronos-backend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/${DB_NAME:-cronos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Mexico_City
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CRONOS_ANIO_ACTUAL: ${CRONOS_ANIO_ACTUAL:-2026}
+      TZ: ${TZ:-America/Mexico_City}
+
+  frontend:
+    build: ./frontend
+    image: cronos-frontend:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${APP_PORT:-8090}:80"
+
+volumes:
+  db-data:
