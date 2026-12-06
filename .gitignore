@@ -1,0 +1,19 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Dependencias y builds
+node_modules/
+dist/
+target/
+build/
+
+# IDE / sistema
+.idea/
+.vscode/
+*.iml
+.DS_Store
+*.log
