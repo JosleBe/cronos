@@ -23,14 +23,18 @@ public class EventoBitacora {
     @Column(name = "expedicion_id")
     private Long expedicionId;
 
+    /** Usuario que originó el evento (null para eventos del sistema o datos iniciales). */
+    private String usuario;
+
     protected EventoBitacora() {
     }
 
-    public EventoBitacora(String tipo, String mensaje, Long expedicionId) {
+    public EventoBitacora(String tipo, String mensaje, Long expedicionId, String usuario) {
         this.momento = LocalDateTime.now().withNano(0);
         this.tipo = tipo;
         this.mensaje = mensaje;
         this.expedicionId = expedicionId;
+        this.usuario = usuario;
     }
 
     public Long getId() { return id; }
@@ -38,4 +42,5 @@ public class EventoBitacora {
     public String getTipo() { return tipo; }
     public String getMensaje() { return mensaje; }
     public Long getExpedicionId() { return expedicionId; }
+    public String getUsuario() { return usuario; }
 }

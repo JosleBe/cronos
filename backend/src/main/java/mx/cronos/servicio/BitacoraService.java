@@ -4,6 +4,8 @@ import java.util.List;
 import mx.cronos.dominio.EventoBitacora;
 import mx.cronos.repositorio.BitacoraRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,12 +20,18 @@ public class BitacoraService {
 
     @Transactional
     public void registrar(String tipo, String mensaje, Long expedicionId) {
-        repo.save(new EventoBitacora(tipo, mensaje, expedicionId));
+        repo.save(new EventoBitacora(tipo, mensaje, expedicionId, usuarioActual()));
     }
 
     @Transactional
     public void registrar(String tipo, String mensaje) {
         registrar(tipo, mensaje, null);
+    }
+
+    /** Nombre del usuario autenticado que origina la operación, si lo hay. */
+    private static String usuarioActual() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.isAuthenticated() ? auth.getName() : null;
     }
 
     @Transactional(readOnly = true)
