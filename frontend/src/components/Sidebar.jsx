@@ -1,14 +1,16 @@
-import { Badge, Nav, ProgressBar } from 'react-bootstrap';
+import { Badge, Button, Nav, ProgressBar } from 'react-bootstrap';
 import { NavLink } from 'react-router-dom';
 import { RECURSOS } from '../config/recursos';
 import { useApp } from '../context/app-context';
+import { ROLES, useSesion } from '../context/sesion-context';
 import { tonoEstabilidad } from '../util/formato';
 
 export default function Sidebar() {
   const { stats, catalogos } = useApp();
+  const { usuario, puede, cerrarSesion } = useSesion();
   const items = [
     { to: '/', icon: 'bi-speedometer2', label: 'Centro de control' },
-    ...Object.entries(RECURSOS).map(([k, r]) => ({ to: `/${k}`, icon: r.icon, label: r.label, n: stats?.counts?.[k] })),
+    ...Object.entries(RECURSOS).filter(([, r]) => !r.soloAdmin || puede.administrar).map(([k, r]) => ({ to: `/${k}`, icon: r.icon, label: r.label, n: stats?.counts?.[k] })),
     { to: '/bitacora', icon: 'bi-journal-text', label: 'Bitácora' },
   ];
   const estabilidad = stats?.estabilidad ?? 100;
@@ -37,6 +39,16 @@ export default function Sidebar() {
         </div>
         <ProgressBar now={estabilidad} variant={tonoEstabilidad(estabilidad)} style={{ height: 6 }} />
         <div className="small text-body-secondary mt-2">Presente anclado: <span className="fw-semibold">{catalogos.anioActual}</span></div>
+        <div className="d-flex align-items-center gap-2 border-top mt-3 pt-3">
+          <i className="bi bi-person-circle fs-4 text-body-secondary" />
+          <div className="lh-sm flex-grow-1 text-truncate">
+            <div className="fw-semibold small text-truncate">{usuario.nombre}</div>
+            <Badge bg={ROLES[usuario.rol]?.tono} className="fw-normal">{ROLES[usuario.rol]?.label}</Badge>
+          </div>
+          <Button variant="outline-secondary" size="sm" title="Cerrar sesión" onClick={() => cerrarSesion()}>
+            <i className="bi bi-box-arrow-right" />
+          </Button>
+        </div>
       </div>
     </aside>
   );

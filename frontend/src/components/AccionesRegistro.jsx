@@ -1,12 +1,16 @@
 import { Button, ButtonGroup } from 'react-bootstrap';
 import { useApp } from '../context/app-context';
+import { useSesion } from '../context/sesion-context';
 
 const detener = (fn) => (e) => { e.stopPropagation(); fn(); };
 
 /** Botones de acción de la simulación según el recurso y el estado del registro. */
 export default function AccionesRegistro({ recurso, registro, size = 'sm' }) {
   const { ejecutar } = useApp();
+  const { puede } = useSesion();
   const id = registro.id;
+
+  if (!puede.operar) return null;
 
   if (recurso === 'expediciones') {
     if (registro.estado === 'Planeada') {

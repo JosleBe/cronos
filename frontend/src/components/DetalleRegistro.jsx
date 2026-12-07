@@ -3,6 +3,7 @@ import { Badge, Button, Card, Col, ListGroup, Offcanvas, Row } from 'react-boots
 import { api } from '../api/cliente';
 import { RECURSOS } from '../config/recursos';
 import { useApp } from '../context/app-context';
+import { useSesion } from '../context/sesion-context';
 import { siguienteRango } from '../util/formato';
 import AccionesRegistro from './AccionesRegistro';
 import EstadoBadge from './EstadoBadge';
@@ -12,6 +13,7 @@ import Valor from './Valor';
 /** Ficha lateral con los datos del registro, sus relaciones y sus acciones. */
 export default function DetalleRegistro({ detalle, onClose }) {
   const { catalogos, version, abrirDetalle, abrirFormulario, eliminar, notificar } = useApp();
+  const { puede } = useSesion();
   const [datos, setDatos] = useState(null);
 
   useEffect(() => {
@@ -64,7 +66,7 @@ export default function DetalleRegistro({ detalle, onClose }) {
             )}
 
             <Row className="g-3">
-              {config.campos.filter((c) => c.type !== 'ref').map((c) => {
+              {config.campos.filter((c) => c.type !== 'ref' && !c.soloFormulario).map((c) => {
                 const sig = c.format === 'rango' ? siguienteRango(catalogos.rangos, registro[c.name]) : null;
                 return (
                   <Col xs={c.type === 'textarea' ? 12 : 6} key={c.name}>
@@ -114,14 +116,20 @@ export default function DetalleRegistro({ detalle, onClose }) {
               </>
             )}
           </Offcanvas.Body>
-          <div className="border-top p-3 d-flex justify-content-end gap-2">
-            <Button variant="outline-secondary" onClick={() => abrirFormulario(detalle.recurso, registro)}>
-              <i className="bi bi-pencil" /> Editar
-            </Button>
-            <Button variant="outline-danger" onClick={() => eliminar(detalle.recurso, registro)}>
-              <i className="bi bi-trash" /> Eliminar
-            </Button>
-          </div>
+          {(puede.editar || puede.eliminar) && (
+            <div className="border-top p-3 d-flex justify-content-end gap-2">
+              {puede.editar && (
+                <Button variant="outline-secondary" onClick={() => abrirFormulario(detalle.recurso, registro)}>
+                  <i className="bi bi-pencil" /> Editar
+                </Button>
+              )}
+              {puede.eliminar && (
+                <Button variant="outline-danger" onClick={() => eliminar(detalle.recurso, registro)}>
+                  <i className="bi bi-trash" /> Eliminar
+                </Button>
+              )}
+            </div>
+          )}
         </>
       )}
     </Offcanvas>
