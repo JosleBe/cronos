@@ -1,0 +1,86 @@
+name: cronos-test
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      MYSQL_DATABASE: ${DB_NAME:?Define DB_NAME in cronos-test-env}
+      MYSQL_USER: ${DB_USER:?Define DB_USER in cronos-test-env}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD in cronos-test-env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Define DB_ROOT_PASSWORD in cronos-test-env}
+      TZ: ${TZ:-America/Mexico_City}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - app-private
+
+  backend:
+    build:
+      context: ./backend
+      args:
+        MAVEN_ARGS: -DskipTests package
+    image: cronos-backend:${IMAGE_TAG:-test}
+    mem_limit: 320m
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://db:3306/${DB_NAME}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Mexico_City
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      CRONOS_ANIO_ACTUAL: ${CRONOS_ANIO_ACTUAL:-2026}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET in cronos-test-env}
+      JWT_HORAS: ${JWT_HORAS:-8}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD in cronos-test-env}
+      TZ: ${TZ:-America/Mexico_City}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    networks:
+      - app-private
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_BASE_PATH: /
+        VITE_API_BASE_URL: /api
+    image: cronos-frontend:${IMAGE_TAG:-test}
+    mem_limit: 48m
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - app-private
+
+volumes:
+  db-data:
+    name: cronos-test-db-data
+
+networks:
+  app-private:
+    internal: true
