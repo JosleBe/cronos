@@ -3,13 +3,13 @@
 El repositorio está preparado para que Jenkins despliegue automáticamente mediante un webhook de GitHub.
 El pipeline está definido en [`Jenkinsfile`](../Jenkinsfile) y solo despliega dos ramas:
 
-| Rama   | Ambiente   | Credencial (Secret file) | Proyecto Docker | Puerto sugerido |
-|--------|------------|--------------------------|-----------------|-----------------|
-| `test` | Pruebas    | `cronos-test-env`        | `cronos-test`   | 8091            |
-| `prod` | Producción | `cronos-prod-env`        | `cronos-prod`   | 8090            |
+| Rama   | Ambiente   | Credencial (Secret file) | Compose | Proyecto Docker |
+|--------|------------|--------------------------|---------|-----------------|
+| `test` | Pruebas    | `cronos-test-env`        | `docker-compose.test.yml` | `cronos-test` |
+| `prod` | Producción | `cronos-prod-env`        | `docker-compose.prod.yml` | `cronos` |
 
-Cada ambiente usa su propio proyecto de Docker Compose, así que contenedores y volúmenes de datos
-no se mezclan aunque estén en el mismo servidor.
+Test tiene una base MySQL aislada en un volumen propio. Producción usa `shared-mysql`.
+Ambos Compose usan solamente `expose`; no publican puertos de aplicación en el host.
 
 ## Flujo de ramas
 
@@ -20,8 +20,8 @@ no se mezclan aunque estén en el mismo servidor.
 | `prod`    | Producción. **Un push aquí despliega producción.**                  |
 | `main`    | Rama por defecto: refleja la última versión liberada.               |
 
-Flujo sugerido: `feature/*` → PR a `develop` → PR de `develop` a `test` (despliega pruebas)
-→ PR de `test` a `prod` (despliega producción) → actualizar `main`.
+Flujo: `main` (inicial) → `develop` → PR a `test` (despliega pruebas)
+→ PR de `test` a `prod` (despliega producción). `main` no se vuelve a usar como ambiente.
 Se recomienda proteger `prod` y `main` en GitHub (*Settings → Branches*) para exigir PR aprobado.
 
 ## Qué hace el pipeline
@@ -33,9 +33,9 @@ Se recomienda proteger `prod` y `main` en GitHub (*Settings → Branches*) para 
    - Backend: `mvn package` → compila y ejecuta las pruebas unitarias.
    - Frontend: `npm ci`, `npm run lint` y `npm run build`.
    - Si algo falla, el despliegue se detiene y el ambiente anterior sigue funcionando.
-5. **Desplegar**: `docker compose up -d` (proyecto `cronos-<ambiente>`). Flyway aplica las migraciones pendientes.
-6. **Verificar salud**: consulta `/api/actuator/health` a través de nginx hasta obtener `UP` (máx. 150 s).
-7. **Limpieza**: borra el `.env` del workspace y elimina imágenes huérfanas.
+5. **Desplegar**: test levanta un stack aislado; prod actualiza el proyecto `cronos` conectado a `shared-mysql` y a la red `edge`.
+6. **Verificar salud**: test verifica el API desde su red interna; prod recarga Nginx y comprueba la ruta HTTPS `/front2/api/actuator/health`.
+7. Jenkins elimina el archivo temporal de entorno del workspace al terminar.
 
 ## Requisitos del servidor de Jenkins
 
@@ -48,11 +48,9 @@ Se recomienda proteger `prod` y `main` en GitHub (*Settings → Branches*) para 
 
 ### 1. Credenciales con las variables de entorno (una por ambiente)
 
-1. Crea un archivo por ambiente basado en [`.env.example`](../.env.example), con valores distintos en cada uno:
-   - `DB_PASSWORD`, `DB_ROOT_PASSWORD`: `openssl rand -base64 24`
-   - `JWT_SECRET` (mínimo 32 caracteres): `openssl rand -base64 48`
-   - `ADMIN_USERNAME` / `ADMIN_PASSWORD`: administrador inicial (solo se crea si la base no tiene usuarios)
-   - `APP_PORT`: 8091 para test y 8090 para prod (o los que prefieras)
+1. Crea un archivo por ambiente basado en [`.env.example`](../.env.example), con valores distintos en cada uno.
+   En test incluye credenciales para la base aislada; en prod usa el usuario de `shared-mysql`.
+   Ambos requieren `JWT_SECRET` y `ADMIN_PASSWORD` para el primer administrador.
 2. En Jenkins: *Manage Jenkins → Credentials → (global) → Add Credentials*, una vez por archivo:
    - **Kind:** Secret file
    - **File:** el archivo del ambiente
@@ -61,11 +59,7 @@ Se recomienda proteger `prod` y `main` en GitHub (*Settings → Branches*) para 
 
 ### 2. Job
 
-**Opción recomendada: Multibranch Pipeline.** *New Item* → `cronos` → **Multibranch Pipeline**,
-fuente GitHub con la URL del repositorio y *Script Path* `Jenkinsfile`. Jenkins descubre todas las ramas,
-y el `Jenkinsfile` solo despliega `test` y `prod`; las demás ejecutan el checkout y terminan.
-
-**Alternativa: un Pipeline por ambiente** (`cronos-test` y `cronos-prod`), con estos datos:
+Usa dos jobs Pipeline desde SCM (`Cronos` para test y `Cronos-prod` para prod):
 
 1. *New Item* → nombre `cronos-test` (o `cronos-prod`) → **Pipeline**.
 2. En *Build Triggers* marca **GitHub hook trigger for GITScm polling**.
@@ -75,13 +69,13 @@ y el `Jenkinsfile` solo despliega `test` y `prod`; las demás ejecutan el checko
    - **Repository URL:** URL del repositorio
    - **Branch Specifier:** `*/test` (o `*/prod`)
    - **Script Path:** `Jenkinsfile`
-4. Guarda y ejecuta **Build Now** una vez (Jenkins registra el trigger en la primera ejecución).
+4. Configura la rama (`*/test` o `*/prod`), activa GitHub Push y usa la credencial Git `josle`.
 
 ### 3. Webhook en GitHub
 
 En el repositorio: *Settings → Webhooks → Add webhook*.
 
-- **Payload URL:** `https://<tu-jenkins>/github-webhook/` (con la barra final)
+- **Payload URL:** `http://3.215.38.138:8080/github-webhook/` (con la barra final)
 - **Content type:** `application/json`
 - **Events:** *Just the push event*
 
@@ -96,5 +90,5 @@ GitHub enviará un ping; debe responder con un check verde.
 
 ## Puertos
 
-Solo se publica el frontend (nginx) en `APP_PORT` (por defecto `8090`).
-MySQL y la API quedan dentro de la red interna de Docker; nginx redirige `/api` al backend.
+No se publican puertos de backend, frontend ni MySQL en el host. El Nginx edge comparte la red Docker
+`edge` y publica únicamente 80/443; producción se atiende bajo `/front2/` y `/front2/api/`.

@@ -1,0 +1,70 @@
+name: cronos
+
+services:
+  backend:
+    build:
+      context: ./backend
+      args:
+        MAVEN_ARGS: -DskipTests package
+    image: cronos-backend:${IMAGE_TAG:-latest}
+    mem_limit: 384m
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:mysql://shared-mysql:3306/${DB_NAME:-cronos}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Mexico_City
+      DB_USER: ${DB_USER:?Define DB_USER in cronos-prod-env}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD in cronos-prod-env}
+      CRONOS_ANIO_ACTUAL: ${CRONOS_ANIO_ACTUAL:-2026}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET in cronos-prod-env}
+      JWT_HORAS: ${JWT_HORAS:-8}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD in cronos-prod-env}
+      TZ: ${TZ:-America/Mexico_City}
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 45s
+    networks:
+      app-private:
+      edge:
+        aliases:
+          - cronos-backend
+      shared-db:
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_BASE_PATH: /front2/
+        VITE_API_BASE_URL: /front2/api
+    image: cronos-frontend:${IMAGE_TAG:-latest}
+    mem_limit: 48m
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      edge:
+        aliases:
+          - cronos-frontend
+
+networks:
+  app-private:
+    internal: true
+  edge:
+    name: edge
+    external: true
+  shared-db:
+    name: shared-db
+    external: true
