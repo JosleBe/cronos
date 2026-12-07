@@ -10,3 +10,8 @@
   .layout { flex-direction: column; }
   .sidebar { width: 100%; height: auto; position: static; }
 }
+
+.login-card {
+  width: 100%;
+  max-width: 380px;
+}

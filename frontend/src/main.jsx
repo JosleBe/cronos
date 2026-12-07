@@ -5,14 +5,14 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.min.css';
 import './app.css';
 import App from './App';
-import AppProvider from './context/AppProvider';
+import SesionProvider from './context/SesionProvider';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
-      <AppProvider>
+      <SesionProvider>
         <App />
-      </AppProvider>
+      </SesionProvider>
     </BrowserRouter>
   </StrictMode>,
 );
