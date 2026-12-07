@@ -62,6 +62,7 @@ public final class Catalogos {
                 "tiposParadoja", TIPOS_PARADOJA,
                 "rarezas", RAREZAS,
                 "rangos", RANGOS,
+                "roles", java.util.Arrays.stream(Rol.values()).map(Enum::name).toList(),
                 "anioActual", anioActual);
     }
 }
