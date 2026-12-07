@@ -17,3 +17,7 @@ build/
 *.iml
 .DS_Store
 *.log
+
+# Archivos de entorno por ambiente y respaldos
+entornos/
+*.zip
