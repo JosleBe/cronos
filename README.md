@@ -12,7 +12,8 @@ desgastó la máquina. El objetivo operativo es mantener estable la línea tempo
 | Frontend      | React 19 + Vite, React-Bootstrap 5, Bootstrap Icons, Chart.js       |
 | Backend       | Spring Boot 4 (Java 21), Spring Data JPA, Bean Validation, Flyway   |
 | Base de datos | MySQL 8.4                                                           |
-| Despliegue    | Docker Compose + Jenkins (webhook sobre la rama `test`)             |
+| Seguridad     | Spring Security + JWT (HS256), contraseñas con BCrypt, 3 roles      |
+| Despliegue    | Docker Compose + Jenkins (webhook sobre las ramas `test` y `prod`)  |
 
 ## Módulos (CRUD)
 
@@ -25,8 +26,22 @@ desgastó la máquina. El objetivo operativo es mantener estable la línea tempo
 | Paradojas       | Reducen la estabilidad temporal. Se asignan agentes para corregirlas.             |
 | Artefactos      | Se generan automáticamente al regresar, según la era del destino.                 |
 
+| Usuarios        | Solo administradores. Siempre queda al menos un administrador activo.             |
+
 Complementos: centro de control con indicadores y línea del tiempo, ficha de detalle con relaciones
 y una bitácora de eventos de solo lectura.
+
+### Acceso y roles
+
+| Rol           | Consultar | Crear / editar / operar simulación | Eliminar | Gestionar usuarios |
+|---------------|:---------:|:----------------------------------:|:--------:|:------------------:|
+| Administrador | ✔         | ✔                                  | ✔        | ✔                  |
+| Operador      | ✔         | ✔                                  |          |                    |
+| Observador    | ✔         |                                    |          |                    |
+
+La interfaz oculta lo que el rol no permite y la API lo rechaza con 403. El primer administrador se crea
+al arrancar con una base sin usuarios, a partir de `ADMIN_USERNAME` y `ADMIN_PASSWORD`.
+La bitácora registra qué usuario hizo cada operación.
 
 ### Reglas de negocio principales
 
@@ -47,6 +62,7 @@ cronos/
 │       │   ├── repositorio/  Repositorios Spring Data
 │       │   ├── servicio/     Lógica de los CRUD y estadísticas
 │       │   ├── simulacion/   Motor de la agencia y fórmulas de probabilidad
+│       │   ├── seguridad/    Spring Security, JWT y administrador inicial
 │       │   ├── web/          Controladores y DTOs
 │       │   └── error/        Manejo centralizado de errores
 │       └── resources/db/migration/  Migraciones Flyway (esquema y datos de ejemplo)
@@ -60,11 +76,11 @@ cronos/
 ## Ejecutar con Docker
 
 ```bash
-cp .env.example .env      # y edita las contraseñas
+cp .env.example .env      # completa contraseñas, JWT_SECRET y ADMIN_PASSWORD
 docker compose up -d --build
 ```
 
-La aplicación queda en `http://localhost:8090` (o el `APP_PORT` que definas).
+La aplicación queda en `http://localhost:8090` (o el `APP_PORT` que definas). Entra con `ADMIN_USERNAME` / `ADMIN_PASSWORD`.
 Flyway crea el esquema y carga datos de ejemplo en el primer arranque.
 
 ## Desarrollo local
@@ -79,7 +95,7 @@ docker run -d --name cronos-mysql -p 3307:3306 \
 
 # Backend → http://localhost:8080
 cd backend
-DB_PASSWORD=<tu-contraseña> ./mvnw spring-boot:run
+DB_PASSWORD=<tu-contraseña> JWT_SECRET=<clave-de-32+-caracteres> ADMIN_PASSWORD=<contraseña-admin> ./mvnw spring-boot:run
 
 # Frontend → http://localhost:5173 (redirige /api al backend)
 cd frontend
@@ -87,19 +103,25 @@ npm install
 npm run dev               # CRONOS_API_URL=http://localhost:XXXX si el backend usa otro puerto
 ```
 
-Variables del backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `SERVER_PORT`, `CRONOS_ANIO_ACTUAL`.
+Variables del backend: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_HORAS`, `ADMIN_USERNAME`,
+`ADMIN_PASSWORD`, `SERVER_PORT`, `CRONOS_ANIO_ACTUAL`.
 
 ### Pruebas y calidad
 
 ```bash
-cd backend && ./mvnw test     # pruebas unitarias del motor de simulación
+cd backend && ./mvnw test     # pruebas unitarias (simulación, tokens y usuarios)
 cd frontend && npm run lint   # ESLint
 ```
 
 ## API
 
+Todas las rutas requieren `Authorization: Bearer <token>` salvo el login y el health check.
+
 | Método | Ruta | Descripción |
 |--------|------|-------------|
+| POST | `/api/auth/login` | `{ "username", "password" }` → `{ token, expira, usuario }` |
+| GET | `/api/auth/yo` | Usuario de la sesión |
+| GET/POST/PUT/DELETE | `/api/usuarios[/{id}]` | Gestión de usuarios (administrador) |
 | GET/POST | `/api/{recurso}` | Listar / crear (`viajeros`, `maquinas`, `epocas`, `expediciones`, `paradojas`, `artefactos`) |
 | GET/PUT/DELETE | `/api/{recurso}/{id}` | Consultar / actualizar / eliminar |
 | GET | `/api/expediciones?viajeroId=&maquinaId=&epocaId=` | Filtros para relaciones |
@@ -112,13 +134,14 @@ cd frontend && npm run lint   # ESLint
 | GET | `/api/catalogos` | Valores permitidos de las listas y tabla de rangos |
 | GET | `/api/actuator/health` | Salud del servicio |
 
-Los errores responden `{ "error": "...", "details": ["..."] }` con códigos 400, 404 o 409.
+Los errores responden `{ "error": "...", "details": ["..."] }` con códigos 400, 401, 403, 404 o 409.
 
 ## Ramas y despliegue
 
 - `develop`: integración.
-- `test`: cada push despliega automáticamente con Jenkins (webhook de GitHub).
-- `main`: versión estable.
+- `test`: cada push despliega el ambiente de pruebas con Jenkins (webhook de GitHub).
+- `prod`: cada push despliega producción.
+- `main`: rama por defecto; refleja la última versión liberada.
 
 Configuración detallada en [docs/JENKINS.md](docs/JENKINS.md). Las credenciales nunca se versionan:
 viven en `.env` (local) o en una credencial *Secret file* de Jenkins.
