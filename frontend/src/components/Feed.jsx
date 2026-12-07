@@ -14,7 +14,10 @@ export default function Feed({ eventos }) {
             <i className={`bi ${t.icon} text-${t.tono}-emphasis mt-1`} />
             <div>
               <div>{b.mensaje}</div>
-              <small className="text-body-secondary">{fmtMomento(b.momento)}</small>
+              <small className="text-body-secondary">
+                {fmtMomento(b.momento)}
+                {b.usuario && <> · <i className="bi bi-person" /> {b.usuario}</>}
+              </small>
             </div>
           </ListGroup.Item>
         );

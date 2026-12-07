@@ -1,4 +1,4 @@
-// Definición de los seis recursos administrables.
+// Definición de los recursos administrables (usuarios solo para administradores).
 // Las tablas, formularios y fichas de detalle se construyen a partir de esta configuración.
 // "catalogo" apunta a una lista de /api/catalogos; "ref" apunta a otro recurso.
 
@@ -106,6 +106,26 @@ export const RECURSOS = {
     ],
     hijos: [],
   },
+};
+
+RECURSOS.usuarios = {
+  label: 'Usuarios',
+  singular: 'Usuario',
+  icon: 'bi-people',
+  display: 'username',
+  soloAdmin: true,
+  descripcion: 'Cuentas de acceso. Administrador: todo · Operador: registra y opera · Observador: solo consulta.',
+  campos: [
+    { name: 'username', label: 'Usuario', type: 'text', required: true },
+    { name: 'nombre', label: 'Nombre', type: 'text', required: true },
+    { name: 'rol', label: 'Rol', type: 'select', catalogo: 'roles', format: 'rol', required: true },
+    { name: 'activo', label: 'Activo', type: 'bool' },
+    {
+      name: 'password', label: 'Contraseña', type: 'password', soloFormulario: true, requeridoAlCrear: true,
+      ayuda: 'Mínimo 8 caracteres. Al editar, déjala vacía para conservar la actual.',
+    },
+  ],
+  hijos: [],
 };
 
 export const BITACORA = {

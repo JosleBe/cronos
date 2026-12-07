@@ -1,4 +1,5 @@
 import { useApp } from '../context/app-context';
+import { ROLES } from '../context/sesion-context';
 import { fmtNumero, rango } from '../util/formato';
 import Barra from './Barra';
 import EstadoBadge from './EstadoBadge';
@@ -12,6 +13,7 @@ export default function Valor({ campo, registro, enTabla = true }) {
   if (campo.format === 'rango') {
     return <>{rango(catalogos.rangos, v)} <small className="text-body-secondary">{v} XP</small></>;
   }
+  if (campo.format === 'rol') return <EstadoBadge valor={ROLES[v]?.label ?? v} tono={ROLES[v]?.tono} />;
   if (campo.format === 'integridad') return <Barra valor={v} />;
   if (campo.format === 'severidad') return <Barra valor={v} tipo="severidad" />;
 

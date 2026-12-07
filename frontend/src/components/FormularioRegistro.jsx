@@ -3,6 +3,7 @@ import { Alert, Button, Col, Form, Modal, Row } from 'react-bootstrap';
 import { api, mensajesError } from '../api/cliente';
 import { RECURSOS } from '../config/recursos';
 import { useApp } from '../context/app-context';
+import { ROLES } from '../context/sesion-context';
 import { fmtAnio } from '../util/formato';
 
 // Texto adicional en las opciones de referencia para decidir mejor al planear
@@ -71,13 +72,14 @@ export default function FormularioRegistro({ recurso, registro, hoy, onClose }) 
   };
 
   const control = (c) => {
-    const comun = { id: `f-${c.name}`, required: c.required, value: valores[c.name] ?? '', onChange: (e) => cambiar(c.name, e.target.value) };
+    const requerido = c.required || (c.requeridoAlCrear && !registro);
+    const comun = { id: `f-${c.name}`, required: requerido, value: valores[c.name] ?? '', onChange: (e) => cambiar(c.name, e.target.value) };
     switch (c.type) {
       case 'select':
         return (
           <Form.Select {...comun}>
             <option value="">Seleccionar…</option>
-            {catalogos[c.catalogo].map((o) => <option key={o} value={o}>{o}</option>)}
+            {catalogos[c.catalogo].map((o) => <option key={o} value={o}>{c.format === 'rol' ? ROLES[o]?.label : o}</option>)}
           </Form.Select>
         );
       case 'ref': {
@@ -95,6 +97,8 @@ export default function FormularioRegistro({ recurso, registro, hoy, onClose }) 
         return <Form.Control as="textarea" rows={3} {...comun} />;
       case 'number':
         return <Form.Control type="number" step={1} min={c.min} max={c.max} {...comun} />;
+      case 'password':
+        return <Form.Control type="password" autoComplete="new-password" {...comun} />;
       case 'date':
         return <Form.Control type="date" {...comun} />;
       default:
@@ -127,9 +131,10 @@ export default function FormularioRegistro({ recurso, registro, hoy, onClose }) 
               ) : (
                 <Col md={c.type === 'textarea' ? 12 : 6} key={c.name}>
                   <Form.Label htmlFor={`f-${c.name}`}>
-                    {c.label}{c.required && <span className="text-danger"> *</span>}
+                    {c.label}{(c.required || (c.requeridoAlCrear && !registro)) && <span className="text-danger"> *</span>}
                   </Form.Label>
                   {control(c)}
+                  {c.ayuda && <Form.Text>{c.ayuda}</Form.Text>}
                 </Col>
               )
             ))}
