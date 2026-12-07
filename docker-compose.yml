@@ -33,6 +33,10 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       CRONOS_ANIO_ACTUAL: ${CRONOS_ANIO_ACTUAL:-2026}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env (mínimo 32 caracteres)}
+      JWT_HORAS: ${JWT_HORAS:-8}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Define ADMIN_PASSWORD en .env}
       TZ: ${TZ:-America/Mexico_City}
 
   frontend:
