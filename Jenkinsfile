@@ -1,10 +1,16 @@
 // Pipeline de despliegue automático de Cronos.
-// Se dispara con el webhook de GitHub al hacer push a la rama "test".
-// Las credenciales llegan desde Jenkins (Secret file "cronos-test-env"), nunca desde el repositorio.
+// Se dispara con el webhook de GitHub. Solo despliegan las ramas:
+//   test -> ambiente de pruebas    (credencial "cronos-test-env")
+//   prod -> ambiente de producción (credencial "cronos-prod-env")
+// Las credenciales llegan desde Jenkins (Secret file), nunca desde el repositorio.
 
-def esRamaTest() {
+def ramaActual() {
     def rama = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
-    return rama == 'test' || rama.endsWith('/test')
+    return rama.replaceFirst(/^(origin|refs\/heads)\//, '')
+}
+
+def ambiente() {
+    return ['test', 'prod'].contains(ramaActual()) ? ramaActual() : null
 }
 
 pipeline {
@@ -19,11 +25,6 @@ pipeline {
         githubPush()
     }
 
-    environment {
-        COMPOSE_PROJECT_NAME = 'cronos-test'
-        IMAGE_TAG = "${env.BUILD_NUMBER}"
-    }
-
     stages {
         stage('Checkout') {
             steps {
@@ -32,23 +33,32 @@ pipeline {
         }
 
         stage('Validar rama') {
-            when { not { expression { esRamaTest() } } }
             steps {
-                echo "La rama no es 'test': se omite el despliegue."
+                script {
+                    if (ambiente()) {
+                        echo "Rama '${ramaActual()}': se desplegará el ambiente ${ambiente()}."
+                    } else {
+                        echo "Rama '${ramaActual()}' sin despliegue configurado: se omiten los demás pasos."
+                    }
+                }
             }
         }
 
         stage('Preparar entorno') {
-            when { expression { esRamaTest() } }
+            when { expression { ambiente() != null } }
             steps {
-                withCredentials([file(credentialsId: 'cronos-test-env', variable: 'ENV_FILE')]) {
+                withCredentials([file(credentialsId: "cronos-${ambiente()}-env", variable: 'ENV_FILE')]) {
                     sh 'cp "$ENV_FILE" .env && chmod 600 .env'
                 }
             }
         }
 
         stage('Construir y probar') {
-            when { expression { esRamaTest() } }
+            when { expression { ambiente() != null } }
+            environment {
+                COMPOSE_PROJECT_NAME = "cronos-${ambiente()}"
+                IMAGE_TAG = "${ambiente()}-${env.BUILD_NUMBER}"
+            }
             steps {
                 // Backend: mvn package (incluye pruebas). Frontend: npm ci + lint + build.
                 sh 'docker compose build --pull'
@@ -56,14 +66,21 @@ pipeline {
         }
 
         stage('Desplegar') {
-            when { expression { esRamaTest() } }
+            when { expression { ambiente() != null } }
+            environment {
+                COMPOSE_PROJECT_NAME = "cronos-${ambiente()}"
+                IMAGE_TAG = "${ambiente()}-${env.BUILD_NUMBER}"
+            }
             steps {
                 sh 'docker compose up -d --remove-orphans'
             }
         }
 
         stage('Verificar salud') {
-            when { expression { esRamaTest() } }
+            when { expression { ambiente() != null } }
+            environment {
+                COMPOSE_PROJECT_NAME = "cronos-${ambiente()}"
+            }
             steps {
                 sh '''
                     for i in $(seq 1 30); do
@@ -84,14 +101,16 @@ pipeline {
     post {
         failure {
             script {
-                if (esRamaTest() && fileExists('.env')) {
-                    sh 'docker compose logs --tail=150 backend || true'
+                if (ambiente() && fileExists('.env')) {
+                    withEnv(["COMPOSE_PROJECT_NAME=cronos-${ambiente()}"]) {
+                        sh 'docker compose logs --tail=150 backend || true'
+                    }
                 }
             }
         }
         success {
             script {
-                if (esRamaTest()) {
+                if (ambiente()) {
                     sh 'docker image prune -f || true'
                 }
             }
