@@ -45,6 +45,12 @@ public class ManejadorErrores {
         return RespuestaError.de(ex.getMessage());
     }
 
+    @ExceptionHandler(NoAutorizadoException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    RespuestaError noAutorizado(NoAutorizadoException ex) {
+        return RespuestaError.de(ex.getMessage());
+    }
+
     @ExceptionHandler(ConflictoException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     RespuestaError conflicto(ConflictoException ex) {
