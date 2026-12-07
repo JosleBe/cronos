@@ -207,6 +207,18 @@ pipeline {
 
     post {
         always {
+            script {
+                if (ambiente() == 'test') {
+                    withCredentials([file(credentialsId: 'cronos-test-env', variable: 'ENV_FILE')]) {
+                        sh '''
+                            docker compose --project-name cronos-test \
+                                --file docker-compose.test.yml \
+                                --env-file "$ENV_FILE" \
+                                down --volumes --remove-orphans || true
+                        '''
+                    }
+                }
+            }
             junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
         }
         success {

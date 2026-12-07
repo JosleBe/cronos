@@ -8,8 +8,9 @@ El pipeline está definido en [`Jenkinsfile`](../Jenkinsfile) y solo despliega d
 | `test` | Pruebas    | `cronos-test-env`        | `docker-compose.test.yml` | `cronos-test` |
 | `prod` | Producción | `cronos-prod-env`        | `docker-compose.prod.yml` | `cronos` |
 
-Test tiene una base MySQL aislada en un volumen propio. Producción usa `shared-mysql`.
-Ambos Compose usan solamente `expose`; no publican puertos de aplicación en el host.
+Test tiene una base MySQL aislada y efímera que Jenkins elimina al finalizar el job.
+Producción usa `shared-mysql`. Ambos Compose usan solamente `expose`; no publican
+puertos de aplicación en el host.
 
 ## Flujo de ramas
 
