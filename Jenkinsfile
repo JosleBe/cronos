@@ -128,12 +128,14 @@ pipeline {
             when { expression { ambiente() == 'test' } }
             steps {
                 withCredentials([file(credentialsId: 'cronos-test-env', variable: 'ENV_FILE')]) {
-                    sh '''
-                        docker compose --project-name cronos-test \
-                            --file docker-compose.test.yml \
-                            --env-file "$ENV_FILE" \
-                            up -d --no-build --remove-orphans --wait --wait-timeout 180
-                    '''
+                    withEnv(["IMAGE_TAG=${tagImagen()}"]) {
+                        sh '''
+                            docker compose --project-name cronos-test \
+                                --file docker-compose.test.yml \
+                                --env-file "$ENV_FILE" \
+                                up -d --no-build --remove-orphans --wait --wait-timeout 180
+                        '''
+                    }
                 }
             }
         }
@@ -142,20 +144,22 @@ pipeline {
             when { expression { ambiente() == 'test' } }
             steps {
                 withCredentials([file(credentialsId: 'cronos-test-env', variable: 'ENV_FILE')]) {
-                    sh '''
-                        for attempt in $(seq 1 30); do
-                            if docker compose --project-name cronos-test \
-                                --file docker-compose.test.yml \
-                                --env-file "$ENV_FILE" \
-                                exec -T frontend wget -qO- http://127.0.0.1/api/actuator/health | grep -q '"UP"'; then
-                                echo 'Cronos test API está saludable en la red aislada.'
-                                exit 0
-                            fi
-                            sleep 3
-                        done
-                        echo 'El smoke test interno de Cronos test falló.' >&2
-                        exit 1
-                    '''
+                    withEnv(["IMAGE_TAG=${tagImagen()}"]) {
+                        sh '''
+                            for attempt in $(seq 1 30); do
+                                if docker compose --project-name cronos-test \
+                                    --file docker-compose.test.yml \
+                                    --env-file "$ENV_FILE" \
+                                    exec -T frontend wget -qO- http://127.0.0.1/api/actuator/health | grep -q '"UP"'; then
+                                    echo 'Cronos test API está saludable en la red aislada.'
+                                    exit 0
+                                fi
+                                sleep 3
+                            done
+                            echo 'El smoke test interno de Cronos test falló.' >&2
+                            exit 1
+                        '''
+                    }
                 }
             }
         }
