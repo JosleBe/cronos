@@ -23,7 +23,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-body-tertiary p-3">
+    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-body-tertiary p-5">
       <Card className="shadow-sm login-card">
         <Card.Body className="p-4">
           <div className="text-center mb-4">
