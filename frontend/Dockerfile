@@ -4,6 +4,9 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG VITE_BASE_PATH=/
+ARG VITE_API_BASE_URL=/api
+ENV VITE_BASE_PATH=$VITE_BASE_PATH VITE_API_BASE_URL=$VITE_API_BASE_URL
 RUN npm run lint && npm run build
 
 # ---------- Servidor estático + proxy a la API ----------
