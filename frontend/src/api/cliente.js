@@ -4,6 +4,8 @@
 
 const CLAVE_SESION = 'cronos.sesion';
 export const EVENTO_SESION_EXPIRADA = 'cronos:sesion-expirada';
+// En prod la API vive bajo /front2/api; en local, /api (proxy de Vite).
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
 export function leerSesion() {
   try {
@@ -25,7 +27,7 @@ export async function api(ruta, { method = 'GET', body } = {}) {
   const token = leerSesion()?.token;
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`/api/${ruta}`, {
+  const res = await fetch(`${API_BASE}/${ruta}`, {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
