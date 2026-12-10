@@ -40,7 +40,7 @@ export default function Panel() {
         </Alert>
       )}
 
-      <Row xs={2} md={3} xl={6} className="g-3 mb-4">
+      <Row xs={2} md={3} xl={6} className="g-3 mb-2">
         {Object.entries(RECURSOS).filter(([, r]) => !r.soloAdmin).map(([k, r]) => (
           <Col key={k}>
             <Card as={Link} to={`/${k}`} className="h-100 text-decoration-none">
