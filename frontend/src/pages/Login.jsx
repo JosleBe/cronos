@@ -26,11 +26,7 @@ export default function Login() {
     <div className="min-vh-100 d-flex align-items-center justify-content-center bg-body-tertiary p-5">
       <Card className="shadow-sm login-card">
         <Card.Body className="p-4">
-          <div className="text-center mb-4">
-            <i className="bi bi-hourglass-split fs-1 text-primary" />
-            <h1 className="h4 mt-2 mb-0">Cronos</h1>
-            <small className="text-body-secondary">Agencia de Viajes en el Tiempo</small>
-          </div>
+
           {aviso && !error && <Alert variant="warning" className="py-2 small">{aviso}</Alert>}
           {error && <Alert variant="danger" className="py-2 small">{error}</Alert>}
           <Form onSubmit={enviar}>
