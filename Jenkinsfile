@@ -1,4 +1,5 @@
-// Cronos: develop valida; test despliega un stack aislado; prod despliega sobre edge/shared-db.
+// Cronos: develop valida; test y prod despliegan sobre edge/shared-db con bases de datos separadas
+// (test -> cronos_test en /front-test2, prod -> cronos en /front2). Ningún ambiente se apaga al terminar.
 def ramaActual() {
     def rama = env.BRANCH_NAME ?: env.GIT_BRANCH ?: ''
     return rama.replaceFirst(/^(origin|refs\/heads)\//, '')
@@ -14,6 +15,10 @@ def composeFile() {
 
 def proyectoCompose() {
     return ambiente() == 'prod' ? 'cronos' : 'cronos-test'
+}
+
+def rutaPublica() {
+    return ambiente() == 'test' ? '/front-test2' : '/front2'
 }
 
 def tagImagen() {
@@ -77,7 +82,7 @@ pipeline {
                 dir('frontend') {
                     sh 'npm ci --no-audit --no-fund'
                     sh 'npm run lint'
-                    sh 'VITE_BASE_PATH=/front2/ VITE_API_BASE_URL=/front2/api npm run build'
+                    sh "VITE_BASE_PATH=${rutaPublica()}/ VITE_API_BASE_URL=${rutaPublica()}/api npm run build"
                 }
             }
         }
@@ -140,27 +145,25 @@ pipeline {
             }
         }
 
-        stage('Smoke test test') {
+        stage('Smoke test HTTPS test') {
             when { expression { ambiente() == 'test' } }
             steps {
-                withCredentials([file(credentialsId: 'cronos-test-env', variable: 'ENV_FILE')]) {
-                    withEnv(["IMAGE_TAG=${tagImagen()}"]) {
-                        sh '''
-                            for attempt in $(seq 1 30); do
-                                if docker compose --project-name cronos-test \
-                                    --file docker-compose.test.yml \
-                                    --env-file "$ENV_FILE" \
-                                    exec -T frontend wget -qO- http://127.0.0.1/api/actuator/health | grep -q '"UP"'; then
-                                    echo 'Cronos test API está saludable en la red aislada.'
-                                    exit 0
-                                fi
-                                sleep 3
-                            done
-                            echo 'El smoke test interno de Cronos test falló.' >&2
-                            exit 1
-                        '''
-                    }
-                }
+                sh '''
+                    DOMAIN=proyectos-ec2.duckdns.org
+                    for attempt in $(seq 1 30); do
+                        page=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                            "https://$DOMAIN/front-test2/" || true)
+                        health=$(curl -fsS --max-time 10 --resolve "$DOMAIN:443:127.0.0.1" \
+                            "https://$DOMAIN/front-test2/api/actuator/health" || true)
+                        if [ -n "$page" ] && printf '%s' "$health" | grep -q '"UP"'; then
+                            echo 'Cronos test responde por HTTPS en /front-test2.'
+                            exit 0
+                        fi
+                        sleep 3
+                    done
+                    echo 'El smoke test HTTPS de Cronos test falló.' >&2
+                    exit 1
+                '''
             }
         }
 
@@ -211,6 +214,12 @@ pipeline {
 
     post {
         always {
+            junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
+        }
+        success {
+            echo "Pipeline Cronos finalizado correctamente para ${ramaActual()}."
+        }
+        failure {
             script {
                 if (ambiente() == 'test') {
                     withCredentials([file(credentialsId: 'cronos-test-env', variable: 'ENV_FILE')]) {
@@ -218,17 +227,11 @@ pipeline {
                             docker compose --project-name cronos-test \
                                 --file docker-compose.test.yml \
                                 --env-file "$ENV_FILE" \
-                                down --volumes --remove-orphans || true
+                                logs --tail=150 backend || true
                         '''
                     }
                 }
             }
-            junit allowEmptyResults: true, testResults: 'backend/target/surefire-reports/*.xml'
-        }
-        success {
-            echo "Pipeline Cronos finalizado correctamente para ${ramaActual()}."
-        }
-        failure {
             echo "Pipeline Cronos falló para ${ramaActual()}; revisa las etapas anteriores."
         }
     }
