@@ -59,7 +59,7 @@ function RecursoPage({ recurso }) {
           </Card.Body>
         ) : (
           <>
-            <Table hover responsive className="align-middle mb-0 tabla-clickable">
+            <Table hover responsive className="align-middle mb-3 tabla-clickable">
               <thead className="table-light">
                 <tr>
                   <th>#</th>
