@@ -2,7 +2,9 @@
 // Adjunta el JWT de la sesión y, si la API responde 401, avisa que la sesión expiró.
 // Los errores del backend llegan como { error, details[] } y se lanzan tal cual.
 
-const CLAVE_SESION = 'cronos.sesion';
+// localStorage se comparte por dominio: prod (/front2/) y test (/front-test2/) viven en el mismo,
+// así que la clave incluye la ruta base para que cada ambiente tenga su propia sesión.
+const CLAVE_SESION = `cronos.sesion:${import.meta.env.BASE_URL}`;
 export const EVENTO_SESION_EXPIRADA = 'cronos:sesion-expirada';
 // En prod la API vive bajo /front2/api; en local, /api (proxy de Vite).
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
